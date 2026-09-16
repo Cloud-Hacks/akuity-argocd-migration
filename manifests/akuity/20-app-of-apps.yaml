@@ -45,9 +45,9 @@ spec:
     # stays on the control plane. Requires Declarative Management enabled
     # (Settings -> General -> Control Plane Cluster).
     name: in-cluster
-    namespace: argocd
+    namespace: gb
   syncPolicy:
-    # NOTE: no CreateNamespace=true here. This parent targets the Akuity control
+    # NOTE: no CreateNamespace=true for namespace: argocd. This parent targets the Akuity control
     # plane, where the application controller is not permitted to create or even
     # get Namespaces -- sync fails with:
     #   namespace auto creation failed: namespaces "argocd" is forbidden:
@@ -55,6 +55,7 @@ spec:
     #   cannot get resource "namespaces"
     # The argocd namespace already exists there, so the option is unnecessary.
     # Children keep CreateNamespace=true: they target a real managed cluster.
+    CreateNamespace: true
     automated:
       prune: true
       selfHeal: true
