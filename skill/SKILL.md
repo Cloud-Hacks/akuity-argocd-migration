@@ -106,21 +106,45 @@ The exact patch release often is not on offer (a source on v3.5.3 when Akuity li
 as its newest). Do not silently round to `latest`: say which versions exist, name the
 closest, and let the user choose. Prefer a pinned version over `latest`, which moves.
 
-**f. Ask what the `in-cluster` destination should become.** Every workload Application
-currently on `in-cluster` needs a real cluster name, and that name is the user's to choose
-— it is how the cluster is (or will be) registered on the instance. Ask explicitly, e.g.
-"your Applications target `in-cluster`; what is the Akuity cluster name they should point
-at?" Then:
+**f. Build the destination mapping — there may be more than one cluster.** Do not assume a
+migration lands on a single cluster. Ask for a *mapping* from each source destination to an
+Akuity cluster name, and let the user reuse an existing cluster or create a new one per
+entry.
 
-- If the cluster is already connected, confirm the exact spelling against
+First show them what destinations actually exist, so the mapping is built from the source
+rather than from memory:
+```bash
+kubectl get applications -A \
+  -o custom-columns='APP:.metadata.name,DEST_NAME:.spec.destination.name,DEST_SERVER:.spec.destination.server' \
+  --no-headers | sort -k2 -u
+```
+Then, for each distinct destination, ask which Akuity cluster it becomes. Common shapes:
+
+- **Several source destinations → several Akuity clusters** (the usual case for
+  dev/staging/prod). Each needs its own registration and its own `cluster create`.
+- **Several source destinations → one Akuity cluster** (consolidating). Legitimate, but
+  confirm it is intended rather than inferred — collapsing prod into staging is not
+  recoverable by editing a manifest afterwards.
+- **`in-cluster` → one real cluster**, plus `in-cluster` retained for control-plane objects
+  only. Note that `in-cluster` on the source and `in-cluster` on Akuity mean different
+  things, so it appears on both sides of the mapping meaning different clusters.
+
+For every entry:
+
+- If that cluster is already connected, confirm the exact spelling against
   `akuity argocd cluster list --organization-name <org> --instance-name <instance>` —
   `destination.name` must match it character for character or the app parks in
   `ComparisonError` with an unknown-cluster message.
-- If it is not connected yet, use the user's chosen name in section 2's
-  `cluster create` so the manifests and the registration agree.
-- Do not derive the name from the source kube-context, the k3d cluster, or a previous
+- If it is not connected yet, use the user's chosen name in section 2's `cluster create`
+  so the manifests and the registration agree.
+- Do not derive a name from the source kube-context, the k3d cluster, or a previous
   migration. A plausible-looking guess that happens to be wrong produces apps that
   sync nowhere.
+
+Write the mapping down and confirm it before editing manifests. Every later step — the
+AppProject destination list, each Application's `destination.name`, an ApplicationSet
+template — reads from it, and a mapping corrected halfway through means re-editing objects
+already migrated.
 
 **g. If keeping anything on `in-cluster`**, confirm Declarative Management is enabled:
 Settings → General → Control Plane Cluster. Without it, App-of-Apps parents and
@@ -141,7 +165,7 @@ Not "the cluster Argo CD runs in." Only `Application`, `ApplicationSet`, and `Ap
   carry-over, because on self-hosted Argo CD the same parent had it harmlessly.
   After fixing it, the stale `SyncError` persists and auto-sync sits in backoff — run
   `argocd app sync <parent>` once rather than assuming the fix did not work.
-- **AppProjects**: update `spec.destinations` to include the real cluster name(s), alongside `in-cluster` only if the project also owns App-of-Apps/ApplicationSet objects.
+- **AppProjects**: update `spec.destinations` to include **every** cluster its member Applications target per the 0f mapping — a project spanning three clusters needs three entries, and a missing one blocks sync with `application destination ... is not permitted in project`. Keep `in-cluster` only if the project also owns App-of-Apps/ApplicationSet objects. One entry per cluster is enough regardless of whether the apps address it by name or by server URL; Argo CD resolves both forms to the same cluster.
 
 Example child-destination override in a parent's Helm values:
 ```yaml
@@ -177,16 +201,28 @@ destinations (verified). There is no need to list the cluster twice.
 
 ## 2. Connect a cluster per destination
 
-UI: Clusters → + Connect a cluster → name it → run the install command. Or:
+Repeat this for **every** cluster in the 0f mapping that is not already connected. One
+instance manages many clusters; connecting a second is the same work as the first, not a
+special case.
+
+UI: Clusters → + Connect a cluster → name it → run the install command. Or, per cluster:
 ```bash
 akuity argocd cluster create --organization-name <org> --instance-name <instance> <cluster-name>
-akuity argocd cluster get-agent-manifests --organization-name <org> --instance-name <instance> <cluster-name> | kubectl apply -f -
+akuity argocd cluster get-agent-manifests --organization-name <org> --instance-name <instance> <cluster-name> \
+  | kubectl --context <that-cluster's-context> apply -f -
 ```
-Installs into an `akuity` namespace (kept separate from the old `argocd` namespace since both create same-named resources). Only needs outbound access — the cluster API doesn't need to be public. Verify the agent is healthy before migrating anything onto it:
+**Pass the kube-context explicitly when connecting more than one.** The agent manifests are
+per-cluster, and applying them to whatever context happens to be current registers the
+wrong cluster under the right name — a failure that looks like a healthy agent reporting
+someone else's workloads. Verify each agent against the cluster it belongs to:
 ```bash
-kubectl get pods -n akuity
+kubectl --context <that-cluster's-context> get pods -n akuity
 akuity argocd cluster list --organization-name <org> --instance-name <instance>
 ```
+Installs into an `akuity` namespace (kept separate from the old `argocd` namespace since
+both create same-named resources). Only needs outbound access — the cluster API doesn't
+need to be public. Each cluster reports `Progressing` for a while; wait for all of them to
+be `Healthy` before migrating anything.
 
 ## 3. Fix resource tracking before cutover
 
@@ -283,7 +319,32 @@ Order within step 6 matters: migrate plain Applications before App-of-Apps roots
 ApplicationSets, so that a parent is never live on the new instance while the children
 it generates are still owned by the old one.
 
+With several clusters in the mapping, work through **one cluster at a time** — finish every
+Application targeting the first cluster before starting the second, rather than migrating
+by app type across all of them. A whole cluster's apps proving healthy is a real checkpoint
+you can stop at; a half-migrated app spread across three clusters is not. Take the
+lowest-impact cluster first, for the same reason as the lowest-impact app.
+
 ApplicationSets also need: an **ApplicationSet Delegate** (Settings → Application Set) if generators (`git`/`scmProvider`/`pullRequest`/`plugin`) need private repo/webhook credentials, and all secret references consolidated into the platform-managed `application-set-secret`.
+
+**Fanning one ApplicationSet across several clusters** is where the `clusters` generator
+earns its place: it generates one Application per registered cluster, so the set follows
+the clusters you connect instead of naming them in a list you must maintain.
+```yaml
+generators:
+  - clusters:
+      selector:
+        matchLabels: {env: prod}     # label clusters at `cluster create --label`
+template:
+  spec:
+    destination:
+      name: '{{name}}'                # the generator's cluster name
+```
+Beware the blast radius: an unselected `clusters` generator matches *every* cluster on the
+instance, including ones belonging to other teams and the control plane itself. Always
+constrain it with a selector, and confirm the generated set against
+`akuity argocd cluster list` before applying. A `list` generator with explicit entries stays
+the safer choice while only a couple of clusters are involved.
 
 ## Scanning a customer's repo
 

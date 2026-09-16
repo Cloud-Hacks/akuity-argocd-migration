@@ -41,6 +41,10 @@ SPLIT_DIR="$TMPDIR/split"
 mkdir -p "$SPLIT_DIR"
 MAP_FILE="$TMPDIR/map.txt"
 : > "$MAP_FILE"
+# collects "<destination>|<kind>|<object>" so the report can summarise the
+# distinct destinations a migration has to map onto Akuity clusters
+DEST_FILE="$TMPDIR/dests.txt"
+: > "$DEST_FILE"
 
 # --- collect yaml files ---
 # (bash 3.2-compatible: no mapfile, which is bash 4+ only and absent on macOS)
@@ -136,6 +140,7 @@ while IFS='|' read -r docfile srcfile; do
       has_values=$(grep -m1 -E '^[[:space:]]*(values|valuesObject|patches|patchesStrategicMerge):' "$docfile" || true)
 
       APP_SECTION+="### \`${name:-<unnamed>}\`  (\`$srcfile\`)"$'\n\n'
+      echo "${dname:-${dserver:-(unresolved)}}|Application|${name:-<unnamed>}" >> "$DEST_FILE"
       if is_in_cluster "$dname" "$dserver"; then
         if [ -n "$hint" ]; then
           APP_SECTION+="- ⚠️  Targets \`in-cluster\` and looks like a **possible App-of-Apps parent** (source path hints at generating child Applications). Keep \`destination.name: in-cluster\` only if confirmed — requires Declarative Management enabled. Verify manually, this is a heuristic guess."$'\n\n'
@@ -163,6 +168,7 @@ while IFS='|' read -r docfile srcfile; do
 
       APPSET_SECTION+="### \`${name:-<unnamed>}\`  (\`$srcfile\`)"$'\n\n'
       APPSET_SECTION+="- generators: ${gens:-'(none detected)'}"$'\n\n'
+      echo "${dname:-${dserver:-(templated/unresolved)}}|ApplicationSet template|${name:-<unnamed>}" >> "$DEST_FILE"
       if is_in_cluster "$dname" "$dserver"; then
         APPSET_SECTION+="- 🔴 Template destination targets \`in-cluster\` — the *generated* Applications must resolve to a real connected cluster, not the control plane (unless this ApplicationSet itself only generates Application/ApplicationSet/AppProject resources, which is rare)."$'\n\n'
       else
@@ -239,6 +245,30 @@ done < "$MAP_FILE"
     echo
   else
     printf '%s\n' "$CM_SECTION"
+  fi
+
+  echo "## Destination mapping worksheet"
+  echo
+  if [ ! -s "$DEST_FILE" ]; then
+    echo "- No destinations parsed."
+    echo
+  else
+    echo "Each distinct source destination below needs an Akuity cluster. Confirm the"
+    echo "mapping with the user before editing manifests — several destinations may map to"
+    echo "several clusters, or be consolidated onto one."
+    echo
+    cut -d'|' -f1 "$DEST_FILE" | sort -u | while read -r d; do
+      [ -n "$d" ] || continue
+      n=$(awk -F'|' -v d="$d" '$1==d' "$DEST_FILE" | wc -l | tr -d ' ')
+      case "$d" in
+        in-cluster|https://kubernetes.default.svc)
+          echo "- \`$d\` ($n object(s)) → **Akuity cluster: ________**  ⚠️ on Akuity this name means the *control plane*, so workloads must move to a real cluster; keep it only for App-of-Apps/ApplicationSet/AppProject objects" ;;
+        *)
+          echo "- \`$d\` ($n object(s)) → **Akuity cluster: ________**" ;;
+      esac
+      awk -F'|' -v d="$d" '$1==d {printf "    - %s `%s`\n", $2, $3}' "$DEST_FILE"
+    done
+    echo
   fi
 
   echo "## Applications"
