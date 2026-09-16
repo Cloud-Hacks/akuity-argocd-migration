@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: demo-migration
+  namespace: argocd
+spec:
+  description: Sample project for the Argo CD -> Akuity migration demo
+  sourceRepos:
+    - https://github.com/argoproj/argocd-example-apps
+    - https://github.com/argoproj/argocd-example-apps.git
+  destinations:
+    # MIGRATED: real managed cluster added for the workload Applications.
+    - name: argo-mgr-demo
+      namespace: '*'
+    # Verified: this name-based entry ALSO authorises the App-of-Apps children,
+    # which address the same cluster by server URL -- Argo CD resolves name and
+    # server to the same cluster when validating project destinations, so there
+    # is no need to list the cluster twice.
+    #
+    # in-cluster KEPT: this project also owns the App-of-Apps parent and the
+    # ApplicationSet object, which live on the Akuity control plane.
+    - name: in-cluster
+      namespace: '*'
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'

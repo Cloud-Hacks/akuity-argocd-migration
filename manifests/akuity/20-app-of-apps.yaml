@@ -1,0 +1,60 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-root
+  namespace: argocd
+spec:
+  project: demo-migration
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps
+    targetRevision: master
+    path: apps
+    helm:
+      # MIGRATED: the single child-destination override, done once at the values
+      # layer rather than per generated child.
+      #
+      # NOTE: the upstream apps/ chart hardcodes `server:` in its template
+      # (templates/applications.yaml:13) and cannot emit `destination.name`, so
+      # the children must be addressed by Akuity server URL. Akuity registers
+      # clusters at http://cluster-<cluster-name>:8001. Children therefore show
+      # as a raw URL rather than the cluster name in the UI, and the URL is tied
+      # to the registration -- fork the chart to emit `name:` for anything
+      # long-lived.
+      values: |
+        config:
+          spec:
+            destination:
+              server: http://cluster-argo-mgr-demo:8001
+            source:
+              repoURL: https://github.com/argoproj/argocd-example-apps
+              targetRevision: master
+        applications:
+          - name: kustomize-guestbook
+            project: demo-migration
+            destination:
+              namespace: demo-kustomize-guestbook
+          - name: helm-guestbook
+            project: demo-migration
+            destination:
+              namespace: demo-helm-guestbook
+            tool:
+              helm:
+                releaseName: helm-guestbook
+  destination:
+    # UNCHANGED: an App-of-Apps parent only emits Application resources, so it
+    # stays on the control plane. Requires Declarative Management enabled
+    # (Settings -> General -> Control Plane Cluster).
+    name: in-cluster
+    namespace: argocd
+  syncPolicy:
+    # NOTE: no CreateNamespace=true here. This parent targets the Akuity control
+    # plane, where the application controller is not permitted to create or even
+    # get Namespaces -- sync fails with:
+    #   namespace auto creation failed: namespaces "argocd" is forbidden:
+    #   User "system:serviceaccount:argocd:argocd-application-controller"
+    #   cannot get resource "namespaces"
+    # The argocd namespace already exists there, so the option is unnecessary.
+    # Children keep CreateNamespace=true: they target a real managed cluster.
+    automated:
+      prune: true
+      selfHeal: true

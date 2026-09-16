@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: demo-migration
+  namespace: argocd
+spec:
+  description: Sample project for the Argo CD -> Akuity migration demo
+  sourceRepos:
+    - https://github.com/argoproj/argocd-example-apps
+    - https://github.com/argoproj/argocd-example-apps.git
+  destinations:
+    - name: in-cluster
+      server: https://kubernetes.default.svc
+      namespace: '*'
+  clusterResourceWhitelist:
+    - group: '*'
+      kind: '*'
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'

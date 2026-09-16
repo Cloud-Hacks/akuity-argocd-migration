@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-guestbook
+  namespace: argocd
+spec:
+  project: demo-migration
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps
+    targetRevision: master
+    path: guestbook
+  destination:
+    # MIGRATED: was server https://kubernetes.default.svc (in-cluster).
+    # Plain workload Application -> must target a real connected cluster.
+    # destination.name preferred over .server (stable across cluster recreation).
+    name: argo-mgr-demo
+    namespace: demo-guestbook
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    automated:
+      prune: true
+      selfHeal: true

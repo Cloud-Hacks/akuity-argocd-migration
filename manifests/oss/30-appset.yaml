@@ -1,0 +1,29 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: demo-appset
+  namespace: argocd
+spec:
+  generators:
+    - list:
+        elements:
+          - env: dev
+          - env: staging
+  template:
+    metadata:
+      name: 'demo-appset-{{env}}'
+    spec:
+      project: demo-migration
+      source:
+        repoURL: https://github.com/argoproj/argocd-example-apps
+        targetRevision: master
+        path: guestbook
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'demo-appset-{{env}}'
+      syncPolicy:
+        syncOptions:
+          - CreateNamespace=true
+        automated:
+          prune: true
+          selfHeal: true

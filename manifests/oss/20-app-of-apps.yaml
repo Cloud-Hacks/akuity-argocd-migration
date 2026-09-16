@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: demo-root
+  namespace: argocd
+spec:
+  project: demo-migration
+  source:
+    repoURL: https://github.com/argoproj/argocd-example-apps
+    targetRevision: master
+    path: apps
+    helm:
+      values: |
+        config:
+          spec:
+            destination:
+              server: https://kubernetes.default.svc
+            source:
+              repoURL: https://github.com/argoproj/argocd-example-apps
+              targetRevision: master
+        applications:
+          - name: kustomize-guestbook
+            project: demo-migration
+            destination:
+              namespace: demo-kustomize-guestbook
+          - name: helm-guestbook
+            project: demo-migration
+            destination:
+              namespace: demo-helm-guestbook
+            tool:
+              helm:
+                releaseName: helm-guestbook
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+    automated:
+      prune: true
+      selfHeal: true
