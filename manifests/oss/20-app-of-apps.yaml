@@ -32,7 +32,7 @@ spec:
                 releaseName: helm-guestbook
   destination:
     server: https://kubernetes.default.svc
-    namespace: argocd
+    namespace: gb
   syncPolicy:
     syncOptions:
       - CreateNamespace=true
