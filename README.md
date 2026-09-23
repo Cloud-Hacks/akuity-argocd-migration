@@ -38,6 +38,26 @@ The sources are all upstream
 manifests apply as-is with no private repo credentials. Replace `argo-mgr-demo` with your
 own connected cluster name before use.
 
+## Scale test set (`40-` to `62-`)
+
+A larger set of the same shapes, about 46 Applications and 350 resources, for exercising a
+migration under load. It is the `migration-test/` folder of
+[`Cloud-Hacks/argocd-io`](https://github.com/Cloud-Hacks/argocd-io/tree/main/migration-test);
+the Helm chart and Kustomize overlays these objects deploy live there too.
+
+| File | Kind | Apps | What changes on Akuity |
+|---|---|---|---|
+| `40-mt-appproject.yaml` | AppProject | – | `mt-*` moves to the real cluster; `in-cluster` kept for `argocd` only |
+| `50-mt-app-of-apps-root.yaml` | Application | 1 | nothing: the root stays on `in-cluster` |
+| `51-mt-app-of-apps-children.yaml` | Application x10 | 10 | `in-cluster` becomes the real cluster (copy of what the root syncs) |
+| `60-mt-appset-helm-list.yaml` | ApplicationSet (list, Helm) | 10 | template destination only |
+| `61-mt-appset-git-dir.yaml` | ApplicationSet (git directory, Kustomize) | 10 | template destination; generator needs repo credentials |
+| `62-mt-appset-matrix-public.yaml` | ApplicationSet (matrix) | 15 | template destination; public repo, no credentials |
+
+Everything except `62-` reads the private `argocd-io` repo, so both instances need a repo
+credential before these will sync. The ApplicationSets set `preserveResourcesOnDeletion`,
+but still check generated Applications for the finalizer before retiring the old side.
+
 ## Three things that are easy to get wrong
 
 **`in-cluster` means the Akuity control plane**, not "the cluster Argo CD runs in". Only

@@ -1,0 +1,333 @@
+# Children of mt-aoa-root. The root syncs these from
+# Cloud-Hacks/argocd-io:migration-test/app-of-apps/children - this file is a copy
+# for reference and diffing, not what Argo CD reads.
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-01
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-01
+      valuesObject:
+        scenario: app-of-apps
+        rbac: false
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-01
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-02
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-02
+      valuesObject:
+        scenario: app-of-apps
+        rbac: false
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-02
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-03
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-03
+      valuesObject:
+        scenario: app-of-apps
+        rbac: true
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-03
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-04
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-04
+      valuesObject:
+        scenario: app-of-apps
+        rbac: false
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-04
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-05
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-05
+      valuesObject:
+        scenario: app-of-apps
+        rbac: false
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-05
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-06
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-06
+      valuesObject:
+        scenario: app-of-apps
+        rbac: true
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-06
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-07
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-07
+      valuesObject:
+        scenario: app-of-apps
+        rbac: false
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-07
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-08
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-08
+      valuesObject:
+        scenario: app-of-apps
+        rbac: false
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-08
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-09
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-09
+      valuesObject:
+        scenario: app-of-apps
+        rbac: true
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-09
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-10
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/charts/bulk-app
+    helm:
+      releaseName: aoa-10
+      valuesObject:
+        scenario: app-of-apps
+        rbac: false
+  destination:
+    name: in-cluster
+    namespace: mt-aoa-10
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        migration-test: "true"

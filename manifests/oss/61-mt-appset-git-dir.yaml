@@ -1,0 +1,41 @@
+# Scenario 3 - ApplicationSet (git directory generator, Kustomize overlays)
+# one Application per folder in appset-git/envs/* -> 10 apps x 11 resources = ~110
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: mt-git-dir
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+        revision: main
+        directories:
+          - path: migration-test/appset-git/envs/*
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: 'mt-git-{{.path.basename}}'
+      labels:
+        migration-test/scenario: appset-git-dir
+    spec:
+      project: migration-test
+      source:
+        repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+        targetRevision: main
+        path: '{{.path.path}}'
+      destination:
+        name: in-cluster
+        namespace: 'mt-git-{{.path.basename}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        managedNamespaceMetadata:
+          labels:
+            migration-test: "true"

@@ -1,0 +1,53 @@
+# Scenario 4 - ApplicationSet (matrix generator: apps x envs), public repo only.
+# Works without pushing anything or adding repo credentials.
+# 3 apps (plain YAML, Helm, Kustomize) x 5 envs = 15 Applications, ~30 resources
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: mt-matrix-public
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - list:
+              elements:
+                - { app: guestbook,           path: guestbook }
+                - { app: helm-guestbook,      path: helm-guestbook }
+                - { app: kustomize-guestbook, path: kustomize-guestbook }
+          - list:
+              elements:
+                - { env: dev }
+                - { env: qa }
+                - { env: stg }
+                - { env: uat }
+                - { env: prd }
+  syncPolicy:
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: 'mt-{{.app}}-{{.env}}'
+      labels:
+        migration-test/scenario: appset-matrix-public
+    spec:
+      project: migration-test
+      source:
+        repoURL: https://github.com/argoproj/argocd-example-apps.git
+        targetRevision: HEAD
+        path: '{{.path}}'
+      # MIGRATED: the ApplicationSet object stays on the control plane, but the
+      # Applications it generates deploy workloads, so the template targets a real cluster.
+      destination:
+        name: argo-mgr-demo
+        namespace: 'mt-{{.app}}-{{.env}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        managedNamespaceMetadata:
+          labels:
+            migration-test: "true"

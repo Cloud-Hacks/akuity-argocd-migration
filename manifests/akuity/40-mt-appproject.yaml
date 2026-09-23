@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: migration-test
+  namespace: argocd
+spec:
+  description: Load/migration test apps (app-of-apps + ApplicationSets) - safe to delete
+  sourceRepos:
+    - https://github.com/Cloud-Hacks/argocd-io.git
+    - https://github.com/argoproj/argocd-example-apps.git
+  destinations:
+    # MIGRATED: workloads move from in-cluster to the connected cluster.
+    - name: argo-mgr-demo
+      namespace: 'mt-*'
+    # in-cluster KEPT (argocd namespace only): the root app-of-apps writes child
+    # Applications onto the Akuity control plane.
+    - name: in-cluster
+      server: https://kubernetes.default.svc
+      namespace: argocd
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: '*'
+      kind: '*'

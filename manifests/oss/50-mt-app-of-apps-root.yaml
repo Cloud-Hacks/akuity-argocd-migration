@@ -1,0 +1,23 @@
+# Scenario 1 - App of Apps
+# root -> 10 child Applications (sync waves 0-4) -> bulk-app chart
+# = 10 Applications + ~110 Kubernetes resources
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: mt-aoa-root
+  namespace: argocd
+  labels:
+    migration-test/scenario: app-of-apps
+spec:
+  project: migration-test
+  source:
+    repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+    targetRevision: main
+    path: migration-test/app-of-apps/children
+  destination:
+    name: in-cluster
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

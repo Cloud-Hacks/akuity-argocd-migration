@@ -1,0 +1,56 @@
+# Scenario 2 - ApplicationSet (list generator, Helm source, per-element values)
+# 10 Applications, sizes vary -> ~115 Kubernetes resources
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: mt-helm-list
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - list:
+        elements:
+          - { name: alpha,   configMaps: "4", deployments: "2", rbac: "false" }
+          - { name: bravo,   configMaps: "4", deployments: "2", rbac: "false" }
+          - { name: charlie, configMaps: "6", deployments: "2", rbac: "true"  }
+          - { name: delta,   configMaps: "2", deployments: "3", rbac: "false" }
+          - { name: echo,    configMaps: "4", deployments: "2", rbac: "false" }
+          - { name: foxtrot, configMaps: "8", deployments: "1", rbac: "true"  }
+          - { name: golf,    configMaps: "4", deployments: "2", rbac: "false" }
+          - { name: hotel,   configMaps: "4", deployments: "2", rbac: "false" }
+          - { name: india,   configMaps: "3", deployments: "3", rbac: "true"  }
+          - { name: juliet,  configMaps: "4", deployments: "2", rbac: "false" }
+  syncPolicy:
+    # deleting the AppSet (e.g. from the old Argo CD) keeps deployed resources
+    preserveResourcesOnDeletion: true
+  template:
+    metadata:
+      name: 'mt-helm-{{.name}}'
+      labels:
+        migration-test/scenario: appset-helm-list
+    spec:
+      project: migration-test
+      source:
+        repoURL: https://github.com/Cloud-Hacks/argocd-io.git
+        targetRevision: main
+        path: migration-test/charts/bulk-app
+        helm:
+          releaseName: '{{.name}}'
+          parameters:
+            - { name: scenario,    value: appset-helm-list }
+            - { name: configMaps,  value: '{{.configMaps}}' }
+            - { name: deployments, value: '{{.deployments}}' }
+            - { name: rbac,        value: '{{.rbac}}' }
+      destination:
+        name: in-cluster
+        namespace: 'mt-helm-{{.name}}'
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        managedNamespaceMetadata:
+          labels:
+            migration-test: "true"
