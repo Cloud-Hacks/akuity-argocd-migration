@@ -78,6 +78,24 @@ for f in "${FILES[@]}"; do
     [ -s "$docfile" ] || continue
     # skip documents that are only blank lines/comments
     grep -qE '^[[:space:]]*[^[:space:]#]' "$docfile" || continue
+    # A `kubectl get ... -o yaml` dump is ONE document of `kind: List` whose
+    # objects sit under a top-level `items:`. Unwrap each item into its own
+    # document, otherwise the whole list is scanned as a single object and
+    # everything after the first item is silently missed.
+    if grep -qE '^items:' "$docfile"; then
+      awk -v prefix="${docfile%.yaml}_item" '
+        /^items:/        { inlist = 1; next }
+        !inlist          { next }
+        /^- /            { n++; out = sprintf("%s%03d.yaml", prefix, n); print substr($0, 3) > out; next }
+        /^  / && n       { print substr($0, 3) > out; next }
+        /^[[:space:]]*$/ { if (n) print "" > out; next }
+        { inlist = 0 }   # next top-level key (kind: List, metadata:) ends the list
+      ' "$docfile"
+      for itemfile in "${docfile%.yaml}"_item*.yaml; do
+        [ -s "$itemfile" ] && echo "$itemfile|$f" >> "$MAP_FILE"
+      done
+      continue
+    fi
     echo "$docfile|$f" >> "$MAP_FILE"
   done
 done
